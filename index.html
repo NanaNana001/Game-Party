@@ -75,12 +75,55 @@ try{
 let roomRef=ref(db,'rooms/'+c),initial=await get(roomRef);
 if(!creating&&!initial.exists())return err('Ce salon n’existe pas. Vérifie le code.');
 if(creating&&initial.exists())return err('Code déjà utilisé. Crée un autre salon.');
-let result=await runTransaction(roomRef,r=>{
-if(creating){if(r)return;return {host:me,mode,max,phase:'lobby',players:{[me]:{name,score:0}}}}
-if(!r||r.phase!=='lobby')return;
-let players=r.players||{};
-if(!players[me]&&Object.keys(players).length>=r.max)return;
-return {...r,players:{...players,[me]:{name,score:players[me]?.score||0}}};
+let firstAttempt = true;
+
+let result = await runTransaction(roomRef, r => {
+
+if (creating) {
+if (r) return;
+
+return {
+host: me,
+mode: mode,
+max: max,
+phase: 'lobby',
+players: {
+[me]: {
+name: name,
+score: 0
+}
+}
+};
+}
+
+if (!r && firstAttempt) {
+r = initial.val();
+}
+
+firstAttempt = false;
+
+if (!r) return;
+
+if (r.phase !== 'lobby') return;
+
+let players = r.players || {};
+
+if (!players[me] &&
+Object.keys(players).length >= r.max) {
+return;
+}
+
+return {
+...r,
+players: {
+...players,
+[me]: {
+name: name,
+score: players[me]?.score || 0
+}
+}
+};
+
 });
 if(!result.committed){let current=result.snapshot.val();if(!current)return err('Salon introuvable.');if(current.phase!=='lobby')return err('La partie a déjà commencé.');if(Object.keys(current.players||{}).length>=current.max)return err('Le salon est complet.');return err('Connexion au salon impossible. Réessaie.')}
 code=c;unsub?.();unsub=onValue(roomRef,s=>{room=s.val();render()},err);
