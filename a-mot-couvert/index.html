@@ -7,7 +7,36 @@ import {getDatabase,ref,get,onValue,runTransaction,serverTimestamp} from "https:
 const cfg={apiKey:'AIzaSyCiiGnijYlZMiqsF0m7_4Ekt06c5_Td9dI',authDomain:'a-mot-couvert.firebaseapp.com',databaseURL:'https://a-mot-couvert-default-rtdb.firebaseio.com',projectId:'a-mot-couvert'};
 const app=initializeApp(cfg),auth=getAuth(app),db=getDatabase(app),ready=signInAnonymously(auth).then(r=>r.user.uid);
 const packs=[
-'Plage|Sable|Mer|Vacances|Bronzage','Chocolat|Cacao|Dessert|Tablette|Gourmandise','Avion|Aéroport|Valise|Voyage|Pilote','Mariage|Bague|Robe|Cérémonie|Époux','Cinéma|Film|Écran|Acteur|Popcorn','Pizza|Fromage|Italie|Pâte|Tomate','École|Professeur|Élève|Tableau|Classe','Hôpital|Médecin|Infirmier|Patient|Soin','Football|Ballon|But|Stade|Équipe','Musique|Chanson|Micro|Concert|Chanteur','Téléphone|Écran|Appel|Message|Portable','Montagne|Sommet|Altitude|Randonnée|Neige','Piscine|Eau|Nage|Bassin|Maillot','Restaurant|Menu|Serveur|Repas|Addition','Voiture|Route|Volant|Moteur|Garage','Anniversaire|Gâteau|Bougie|Cadeau|Fête','Bibliothèque|Livre|Lecture|Rayon|Roman','Boulangerie|Pain|Farine|Croissant|Boulanger','Jardin|Fleur|Arbre|Arrosoir|Pelouse','Soleil|Chaleur|Lumière|Été|Rayon','Lune|Nuit|Ciel|Étoile|Satellite','Chat|Moustache|Félin|Ronron|Griffe','Chien|Aboiement|Laisse|Animal|Os','Banane|Fruit|Jaune|Pelure|Régime','Ordinateur|Clavier|Souris|Écran|Logiciel','Police|Uniforme|Enquête|Sirène|Agent','Pompier|Incendie|Camion|Secours|Caserne','Forêt|Arbre|Bois|Sentier|Nature','Bateau|Océan|Capitaine|Port|Navigation','Théâtre|Scène|Rideau|Comédien|Spectacle'].map(x=>x.split('|'));
+'Girafe|Parapluie|Chocolat|Volcan|Violon',
+'Émeraude|Boulangerie|Pingouin|Tournevis|Arc-en-ciel',
+'Papillon|Réfrigérateur|Boussole|Pastèque|Cathédrale',
+'Licorne|Dentifrice|Éclipse|Accordéon|Brocoli',
+'Ananas|Astronaute|Escalier|Hérisson|Trompette',
+'Diamant|Coccinelle|Baignoire|Montgolfière|Lasagne',
+'Éléphant|Thermomètre|Croissant|Pyramide|Guitare',
+'Caméléon|Chandelier|Hamburger|Avalanche|Saxophone',
+'Flamant|Télécommande|Macaron|Météorite|Harmonica',
+'Écureuil|Brouette|Beignet|Équateur|Tambourin',
+'Jongleur|Anémone|Ravioli|Balançoire|Télescope',
+'Perroquet|Bougie|Toboggan|Couscous|Éolienne',
+'Gazelle|Biscotte|Paratonnerre|Tutu|Sardine',
+'Ornithorynque|Sablier|Nougat|Patinoire|Clarinette',
+'Zèbre|Tire-bouchon|Madeleine|Sismographe|Mouette',
+'Autruche|Lustre|Marmelade|Tornade|Ukulélé',
+'Koala|Trampoline|Gratin|Soucoupe|Castagnettes',
+'Renard|Cadenas|Brioche|Dromadaire|Kaléidoscope',
+'Panthère|Bouillotte|Meringue|Fusée|Trombone',
+'Épaulard|Peluche|Tiramisu|Moulin|Xylophone',
+'Chouette|Aspirateur|Bretzel|Comète|Ballerine',
+'Pieuvre|Pantalon|Quiche|Éventail|Batterie',
+'Flocon|Biberon|Moussaka|Sphinx|Cloche',
+'Marguerite|Passoire|Crêpe|Pharaon|Contrebasse',
+'Canapé|Dauphin|Millefeuille|Échafaudage|Banjo',
+'Jumelles|Rhinocéros|Tarte|Périscope|Maracas',
+'Citrouille|Tortue|Chaussette|Ballet|Météore',
+'Guépard|Cafetière|Flan|Aurore|Corbeille',
+'Escargot|Cerf-volant|Fondue|Éruption|Piano',
+'Orchidée|Tracteur|Gaufre|Parachute|Méduse'] .map(x=>x.split('|'));
 const $=id=>document.getElementById(id),esc=v=>{let e=document.createElement('span');e.textContent=v??'';return e.innerHTML},norm=v=>v.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 let uid,code,room,unsub,mode='distance',delay=30,totalRounds=10,maxPlayers=4,timer,screen='home';
 const root=()=>ref(db,'rooms/'+code);
