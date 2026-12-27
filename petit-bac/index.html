@@ -46,7 +46,31 @@ const vocab={
 const known={};for(const [c,s] of Object.entries(vocab))known[c]=new Set(s.split(';').flatMap(x=>[x,...(x.includes(';')?[]:[])]).map(norm));
 // Catégories contenant uniquement des mots simples séparés par des espaces.
 for(const c of ['Prénom','Animal','Fruit','Légume','Métier','Marque','Couleur','Objet','Aliment'])known[c]=new Set(vocab[c].split(' ').map(norm));
-function valid(v,l,c){let w=norm(v);return !!w&&w.startsWith(l)&&!!known[c]?.has(w)}
+// Orthographe approchée : insertion, omission, substitution ou inversion de lettres.
+function distance(a,b){
+ const d=Array.from({length:a.length+1},(_,i)=>Array(b.length+1).fill(0));
+ for(let i=0;i<=a.length;i++)d[i][0]=i;
+ for(let j=0;j<=b.length;j++)d[0][j]=j;
+ for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++){
+  d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+  if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);
+ }
+ return d[a.length][b.length];
+}
+known['Animal'].add(norm('écureuil'));
+known['Prénom'].add(norm('Éloïse'));
+known['Pays'].add(norm('Égypte'));
+function valid(v,l,c){
+ let w=norm(v);
+ if(!w||!w.startsWith(l)||w.length<2||!known[c])return false;
+ if(known[c].has(w))return true;
+ return [...known[c]].some(k=>{
+  if(!k.startsWith(l))return false;
+  const max=Math.max(k.length,w.length);
+  const tolerance=max<=4?0:max<=7?1:2;
+  return Math.abs(k.length-w.length)<=tolerance&&distance(w,k)<=tolerance;
+ });
+}
 function show(id){document.querySelectorAll('section').forEach(s=>s.classList.toggle('active',s.id===id));$('navBack').disabled=id==='setup';$('navHome').disabled=id==='setup'}
 categories.forEach(c=>{let l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.value=c;i.checked=true;l.append(i,' '+c);$('cats').append(l)});
 $('mode').onchange=()=>{let m=$('mode').value,online=['online','team','versus'].includes(m);$('names').hidden=m!=='local';$('hostSetup').hidden=!online;$('start').hidden=online;$('teamConfig').hidden=m!=='versus'};
