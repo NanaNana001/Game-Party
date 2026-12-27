@@ -1,121 +1,44 @@
-<!doctype html>
-<html lang="fr"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>À MOT COUVERT</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:radial-gradient(circle at 50% 0,#412064,#10091d 55%,#090611);color:white;font:16px system-ui;min-height:100vh;padding:24px 18px calc(110px + env(safe-area-inset-bottom))}
-main{max-width:480px;margin:auto}h1{font:42px Georgia;color:#f5d389;text-align:center;letter-spacing:2px;margin:26px 0}h2{font:29px Georgia;color:#f5d389}h3{color:#f5d389}
-button,input,select{font:inherit;width:100%;padding:14px;border-radius:12px;margin:7px 0;border:1px solid #aa8748;background:#21132f;color:white}button{cursor:pointer;background:linear-gradient(120deg,#f9df9c,#ad823b);color:#21132f;font-weight:700}button.secondary{background:#21132f;color:#f5d389}button:disabled{opacity:.45}input::placeholder{color:#bdb2ca}
-.panel{background:#190f28;border:1px solid #59416c;border-radius:22px;padding:20px;margin:14px 0}.muted{color:#c3b4d2}.words{display:grid;grid-template-columns:1fr 1fr;gap:8px}.word{padding:12px;border:1px solid #71568b;border-radius:10px;text-align:center}.good{color:#82e6a7}.bad,#error{color:#ff879b}.center{text-align:center}.small{font-size:13px}.logo{font-size:13px;letter-spacing:5px;text-align:center;color:#e5c27b;margin-top:30px}
-.navigation-jeu{position:fixed;bottom:0;left:0;width:100%;z-index:9999;display:flex;gap:6px;padding:10px 12px;padding-bottom:calc(10px + env(safe-area-inset-bottom));background:#190f28;border-top:1px solid #aa8748}
-.navigation-jeu button{flex:1;min-width:0;width:auto;margin:0;padding:12px 3px;font-size:clamp(9px,2.7vw,12px);white-space:nowrap;border:1px solid #aa8748;background:#21132f;color:#f5d389}
-</style></head><body>
-<main id="app"></main>
-<nav class="navigation-jeu" aria-label="Navigation">
-<button id="navRetour">← Retour</button><button id="navAccueil">⌂ Accueil du jeu</button><button id="navJeux">✦ Tous les jeux</button>
-</nav>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>À MOT COUVERT</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#100b18;color:#fff;font:17px system-ui;padding-bottom:80px}main{max-width:620px;margin:auto;padding:20px}h1{text-align:center;color:#e5bd68}button,input,select{font:inherit;border:1px solid #80632e;border-radius:12px;padding:12px;background:#241832;color:white}button{cursor:pointer}button.primary{background:#d6ad59;color:#100b18;font-weight:bold;width:100%;margin:12px 0}input,select{width:100%}label{display:block;margin:12px 0}.box{padding:18px;border:1px solid #80632e;border-radius:16px;margin:12px 0}.word{font-size:38px;text-align:center;color:#e5bd68;font-weight:bold}.muted{color:#d7c9e6}.nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px;background:#201329}.nav button,.nav a{font:12px system-ui;text-align:center;color:#e5bd68;padding:12px 4px;border:1px solid #80632e;border-radius:9px;text-decoration:none;background:#241832}.nav button:disabled{opacity:.4}</style></head><body><main><h1>✦ À MOT COUVERT ✦</h1><div id="screen"></div></main><nav class="nav"><button id="back">← Retour</button><button id="home">⌂ Accueil du jeu</button><a href="../" id="portal">✦ Tous les jeux</a></nav>
 <script type="module">
-import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js';
-import {getAuth,signInAnonymously} from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
-import {getDatabase,ref,get,onValue,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js';
-const cfg={apiKey:'AIzaSyCiiGnijYlZMiqsF0m7_4Ekt06c5_Td9dI',authDomain:'a-mot-couvert.firebaseapp.com',databaseURL:'https://a-mot-couvert-default-rtdb.firebaseio.com',projectId:'a-mot-couvert',storageBucket:'a-mot-couvert.firebasestorage.app',messagingSenderId:'414490675052',appId:'1:414490675052:web:6b5a02a76ba7bc356ad549'};
-const app=document.querySelector('#app');
-let db,auth,me,code,room,unsub,mode='distance',screen='home',busy=false,timer,offset=0;
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,signInAnonymously} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getDatabase,ref,get,onValue,runTransaction,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+const cfg={apiKey:'AIzaSyCiiGnijYlZMiqsF0m7_4Ekt06c5_Td9dI',authDomain:'a-mot-couvert.firebaseapp.com',databaseURL:'https://a-mot-couvert-default-rtdb.firebaseio.com',projectId:'a-mot-couvert'};
+const app=initializeApp(cfg),auth=getAuth(app),db=getDatabase(app),ready=signInAnonymously(auth).then(r=>r.user.uid);
 const packs=[
-['SOLEIL','PLAGE','COCO','VOLCAN','PAPAYE'],['AVION','VALISE','PASSEPORT','HÔTEL','VOYAGE'],['GUITARE','DANSE','MUSIQUE','CHANT','CONCERT'],['CHAT','TIGRE','LION','PANTHÈRE','LÉOPARD'],['CHOCOLAT','GÂTEAU','BONBON','GLACE','BISCUIT'],['MÉDECIN','HÔPITAL','PHARMACIE','INFIRMIER','AMBULANCE'],['CARNAVAL','MASQUE','COSTUME','PLUMES','DÉFILÉ'],['PLUIE','ORAGE','VENT','NUAGE','ÉCLAIR'],['PISCINE','MER','RIVIÈRE','LAC','OCÉAN'],['TÉLÉPHONE','ORDINATEUR','CLAVIER','ÉCRAN','TABLETTE'],['BANANE','ANANAS','MANGUE','GOYAVE','MELON'],['MAISON','JARDIN','BALCON','TERRASSE','GARAGE'],['VOITURE','VÉLO','BUS','TRAIN','MOTO'],['FOOTBALL','TENNIS','BASKET','VOLLEY','HANDBALL'],['CAFÉ','THÉ','LAIT','JUS','EAU'],['LUNETTES','CHAPEAU','CHAUSSURES','ROBE','PANTALON'],['ÉCOLE','PROFESSEUR','ÉLÈVE','CAHIER','TABLEAU'],['AMOUR','AMITIÉ','JOIE','TRISTESSE','COLÈRE'],['PIZZA','SANDWICH','BURGER','FRITES','SALADE'],['BAGUE','COLLIER','BRACELET','BOUCLE','BIJOU'],['PIRATE','TRÉSOR','BATEAU','CARTE','ÎLE'],['FLEUR','ROSE','TULIPE','ORCHIDÉE','HIBISCUS'],['POMPIER','POLICIER','JUGE','AVOCAT','PRISON'],['LUNE','ÉTOILE','PLANÈTE','GALAXIE','ASTRONAUTE'],['PÈRE','MÈRE','FRÈRE','SŒUR','COUSIN'],['CUISINE','FOUR','ASSIETTE','FOURCHETTE','COUTEAU'],['SAVON','SHAMPOING','SERVIETTE','BROSSE','DENTIFRICE'],['DANSE','SALSA','ZOUK','TANGO','BACHATA'],['ROI','REINE','PRINCE','PRINCESSE','CHÂTEAU'],['NEIGE','SKI','GANT','BONNET','ÉCHARPE']];
-const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const norm=x=>String(x||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
-const ids=r=>Object.keys(r.players||{});
-const player=(r,id)=>r.players[id];
-const guesser=r=>r.order[r.turn%r.order.length];
-const isHost=r=>r.host===me;
-const isGuess=r=>guesser(r)===me;
-const activeCluers=r=>r.order.filter(x=>x!==guesser(r));
-const clueCount=r=>ids(r).length===2?4:ids(r).length===3?2:1;
-const target=r=>r.words[r.number-1];
-function show(html){app.innerHTML='<div class="logo">LE JEU ENTRE AMIS</div><h1>À MOT COUVERT</h1>'+html}
-function wrap(s){return `<section class="panel">${s}<p id="error" role="alert"></p></section>`}
-function err(e){let el=document.getElementById('error');if(el)el.textContent=e?.message||String(e);else alert(e?.message||e)}
-function bind(id,fn){document.getElementById(id)?.addEventListener('click',fn)}
-async function change(fn){if(busy)return;busy=true;try{await runTransaction(ref(db,'rooms/'+code),r=>r?fn(r)||r:undefined)}catch(e){err(e)}finally{busy=false}}
-function makeRound(r){let available=packs.map((_,i)=>i).filter(i=>!(r.used||[]).includes(i));if(!available.length){r.phase='finished';return r}let index=available[Math.floor(Math.random()*available.length)];r.used=[...(r.used||[]),index];r.packIndex=index;r.words=packs[index];r.number=null;r.clues={};r.answer='';r.correct=false;r.revealedAt=null;r.phase='number';return r}
-function init(r){r.order=ids(r).sort(()=>Math.random()-.5);r.turn=0;r.used=[];Object.values(r.players).forEach(p=>p.score=0);return makeRound(r)}
-function next(r){r.turn++;return makeRound(r)}
-function render(){
-clearInterval(timer);if(!room){home();return}
-let r=room,ps=ids(r),head=`<p class="muted center">Salon ${esc(code)} · ${ps.length}/${r.max}</p>`;
-if(r.phase==='lobby'){
-show(head+wrap(`<h2>Salon privé</h2><p>Code : <b>${esc(code)}</b></p><p>${esc(r.mode)}</p><h3>Joueurs</h3>${ps.map(x=>`<p>${esc(player(r,x).name)}${x===r.host?' · Hôte':''}${x===me?' · Moi':''}</p>`).join('')}<button id="invite" class="secondary">Envoyer l’invitation</button>${isHost(r)?`<button id="start" ${ps.length<2?'disabled':''}>Commencer la partie</button>`:'<p>En attente de l’hôte…</p>'}`));
-bind('invite',async()=>{let url=location.href.split('?')[0]+'?room='+code;let text='Rejoins-moi sur À MOT COUVERT ! Code : '+code+'\n'+url;try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);alert('Invitation copiée')}}catch{}});
-bind('start',()=>change(x=>isHost(x)&&ids(x).length>=2&&x.phase==='lobby'?init(x):x));return}
-if(r.phase==='finished'){show(head+wrap(`<h2>Partie terminée !</h2>${ps.map(x=>`<p>${esc(player(r,x).name)} : ${player(r,x).score||0} point(s)</p>`).join('')}<button id="home">Accueil</button>`));bind('home',()=>document.getElementById('navAccueil').click());return}
-let g=guesser(r),gname=player(r,g)?.name||'Joueur';head+=`<p class="center">À ${esc(gname)} de deviner</p>`;
-if(r.phase==='number'){
-show(head+wrap(isGuess(r)?`<h2>Choisis un numéro</h2><p>Les autres joueurs voient les cinq mots. Annonce ton numéro à voix haute.</p><div class="words">${[1,2,3,4,5].map(n=>`<button id="n${n}">${n}</button>`).join('')}</div>`:`<h2>Les cinq mots</h2><div class="words">${r.words.map((w,i)=>`<div class="word">${i+1}. ${esc(w)}</div>`).join('')}</div><p>Attends que ${esc(gname)} choisisse et annonce son numéro.</p>`));
-[1,2,3,4,5].forEach(n=>bind('n'+n,()=>change(x=>{if(isGuess(x)&&x.phase==='number'){x.number=n;x.phase='clues'}return x})));return}
-if(r.phase==='clues'){
-let cp=activeCluers(r);
-if(isGuess(r)){show(head+wrap(`<h2>Mot n° ${r.number}</h2><p>Les joueurs préparent leurs indices.</p>${cp.map(x=>`<p>${esc(player(r,x).name)} : ${r.clues?.[x]?'Prêt ✓':'En attente…'}</p>`).join('')}`));return}
-if(r.clues?.[me]){show(head+wrap(`<h2>Indices enregistrés</h2><p>En attente des autres joueurs.</p>${r.mode==='distance'?'<p>Les indices seront envoyés automatiquement.</p>':'<p>Garde ton téléphone prêt pour le montrer au joueur qui devine.</p>'}`));return}
-let count=clueCount(r);
-show(head+wrap(`<h2>Tes indices</h2><p>Mot : <b>${esc(target(r))}</b></p><p>Écris ${count} indice${count>1?'s':''}.</p>${Array.from({length:count},(_,i)=>`<input id="c${i}" placeholder="Indice ${i+1}" maxlength="60">`).join('')}<button id="save">Enregistrer</button>`));
-bind('save',()=>{let a=Array.from({length:count},(_,i)=>document.getElementById('c'+i).value.trim());if(a.some(x=>!x))return err('Remplis tous les indices.');if(a.some(x=>norm(x)===norm(target(r))))return err('Ne donne pas directement le mot.');change(x=>{if(x.phase==='clues'&&!isGuess(x)){x.clues=x.clues||{};x.clues[me]=a;if(activeCluers(x).every(id=>x.clues[id]?.length===clueCount(x)))x.phase='answer'}return x})});return}
-if(r.phase==='answer'){
-let cp=activeCluers(r),slate=cp.map(x=>`<div class="panel"><b>${esc(player(r,x).name)}</b>${(r.clues?.[x]||[]).map(c=>`<p>${esc(c)}</p>`).join('')}</div>`).join('');
-if(isGuess(r)){show(head+`<h2>${r.mode==='distance'?'Voici les indices':'Regarde les ardoises'}</h2>${r.mode==='distance'?slate:'<p>Les autres joueurs te montrent leur téléphone.</p>'}`+wrap(`<p>Donne ta réponse à voix haute puis écris-la.</p><input id="answer" placeholder="Ta réponse" maxlength="80"><button id="submit">Valider ma réponse</button>`));bind('submit',()=>{let a=document.getElementById('answer').value.trim();if(!a)return err('Écris ta réponse.');change(x=>{if(x.phase==='answer'&&isGuess(x)){x.answer=a;x.correct=norm(a)===norm(target(x));if(x.correct)x.players[me].score=(x.players[me].score||0)+1;x.revealedAt=serverTimestamp();x.phase='result'}return x})});return}
-show(head+wrap(r.mode==='face'?`<h2>Ton ardoise</h2><p>Montre ton téléphone à ${esc(gname)}.</p>${(r.clues?.[me]||[]).map(c=>`<h2>${esc(c)}</h2>`).join('')}`:`<h2>Indices envoyés !</h2><p>${esc(gname)} réfléchit…</p>`));return}
-if(r.phase==='result'){
-let update=()=>{let elapsed=typeof r.revealedAt==='number'?Date.now()+offset-r.revealedAt:0;let left=Math.max(0,Math.ceil((15000-elapsed)/1000));let el=document.getElementById('next');if(el){el.disabled=!isHost(r)&&left>0;el.textContent=left>0&&!isHost(r)?`Disponible dans ${left} s`:'Partie suivante';}};
-show(head+wrap(`<h2 class="${r.correct?'good':'bad'}">${r.correct?'Bonne réponse !':'Mauvaise réponse'}</h2><p>Mot à trouver</p><h2 class="good">${esc(target(r))}</h2><p>Réponse donnée par ${esc(gname)}</p><h2 class="${r.correct?'good':'bad'}">${esc(r.answer)}</h2><h3>Scores</h3>${ps.map(x=>`<p>${esc(player(r,x).name)} : <b>${player(r,x).score||0} point(s)</b></p>`).join('')}<button id="next">Partie suivante</button><p class="small muted">L’hôte peut avancer immédiatement. Les autres joueurs après 15 secondes.</p>`));update();timer=setInterval(update,500);bind('next',()=>change(x=>{let elapsed=Date.now()+offset-(typeof x.revealedAt==='number'?x.revealedAt:Infinity);return x.phase==='result'&&x.turn===r.turn&&(isHost(x)||elapsed>=15000)?next(x):x}));}
+'Plage|Sable|Mer|Vacances|Bronzage','Chocolat|Cacao|Dessert|Tablette|Gourmandise','Avion|Aéroport|Valise|Voyage|Pilote','Mariage|Bague|Robe|Cérémonie|Époux','Cinéma|Film|Écran|Acteur|Popcorn','Pizza|Fromage|Italie|Pâte|Tomate','École|Professeur|Élève|Tableau|Classe','Hôpital|Médecin|Infirmier|Patient|Soin','Football|Ballon|But|Stade|Équipe','Musique|Chanson|Micro|Concert|Chanteur','Téléphone|Écran|Appel|Message|Portable','Montagne|Sommet|Altitude|Randonnée|Neige','Piscine|Eau|Nage|Bassin|Maillot','Restaurant|Menu|Serveur|Repas|Addition','Voiture|Route|Volant|Moteur|Garage','Anniversaire|Gâteau|Bougie|Cadeau|Fête','Bibliothèque|Livre|Lecture|Rayon|Roman','Boulangerie|Pain|Farine|Croissant|Boulanger','Jardin|Fleur|Arbre|Arrosoir|Pelouse','Soleil|Chaleur|Lumière|Été|Rayon','Lune|Nuit|Ciel|Étoile|Satellite','Chat|Moustache|Félin|Ronron|Griffe','Chien|Aboiement|Laisse|Animal|Os','Banane|Fruit|Jaune|Pelure|Régime','Ordinateur|Clavier|Souris|Écran|Logiciel','Police|Uniforme|Enquête|Sirène|Agent','Pompier|Incendie|Camion|Secours|Caserne','Forêt|Arbre|Bois|Sentier|Nature','Bateau|Océan|Capitaine|Port|Navigation','Théâtre|Scène|Rideau|Comédien|Spectacle'].map(x=>x.split('|'));
+const $=id=>document.getElementById(id),esc=v=>{let e=document.createElement('span');e.textContent=v??'';return e.innerHTML},norm=v=>v.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+let uid,code,room,unsub,mode='distance',delay=30,totalRounds=10,timer,screen='home';
+const root=()=>ref(db,'rooms/'+code);
+const player=r=>r.players[uid],guesser=r=>r.order[r.turn%r.order.length],cluers=r=>r.order.filter(x=>x!==guesser(r)),clueCount=r=>r.order.length===2?4:r.order.length===3?2:1;
+const target=r=>r.word||packs[r.pack][0];
+function show(html,name=screen){screen=name;$('screen').innerHTML=html;$('back').disabled=$('home').disabled=name==='home'}
+function stop(){clearInterval(timer);timer=null}
+function leave(){stop();unsub?.();unsub=null;room=null;code=null;showHome()}
+function confirmLeave(){return !room||confirm('Quitter la partie ou le salon en cours ?')}
+$('home').onclick=()=>{if(confirmLeave())leave()};$('back').onclick=()=>{if(confirmLeave())leave()};$('portal').onclick=e=>{if(!confirmLeave())e.preventDefault()};
+function error(e){alert(e.message||e)}
+async function change(fn){return runTransaction(root(),r=>{if(!r)return;return fn(r)},{applyLocally:false})}
+function makeRound(r){let available=packs.map((_,i)=>i).filter(i=>!(r.used||[]).includes(i));if(!available.length){r.phase='finished';return r}r.pack=available[Math.floor(Math.random()*available.length)];r.used=[...(r.used||[]),r.pack];r.clues={};r.guess='';r.word=null;r.answerDeadline=null;r.revealedAt=null;r.phase='number';return r}
+function listen(){unsub?.();unsub=onValue(root(),s=>{room=s.val();if(!room){leave();return}if(!room.players?.[uid]){leave();return}render()},error)}
+function showHome(){show('<h2>Mode de jeu</h2><button class="primary" data-mode="distance">🌐 Multijoueur à distance</button><button class="primary" data-mode="face">📱 Présentiel — chacun son téléphone</button><button class="primary" data-mode="one">👥 Présentiel — un téléphone</button><button id="join">Rejoindre un salon</button>','home');document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;showCreate()});$('join').onclick=showJoin}
+function showCreate(){show(`<h2>Créer un salon</h2><label>Ton prénom ou pseudo<input id="name" maxlength="30"></label><label>Nombre de tours<select id="rounds">${[5,10,15,20,25,30].map(n=>`<option ${n===10?'selected':''}>${n}</option>`).join('')}</select></label><label>Délai pour deviner<select id="delay">${[[0,'Sans délai'],[10,'10 secondes'],[15,'15 secondes'],[30,'30 secondes'],[45,'45 secondes'],[60,'1 minute'],[90,'1 min 30'],[120,'2 minutes'],[180,'3 minutes'],[300,'5 minutes']].map(([n,t])=>`<option value="${n}" ${n===30?'selected':''}>${t}</option>`).join('')}</select></label><button class="primary" id="create">Créer le salon</button>`,'create');$('create').onclick=create}
+function showJoin(){show('<h2>Rejoindre un salon</h2><label>Code du salon<input id="code" maxlength="6" autocapitalize="characters"></label><label>Ton prénom ou pseudo<input id="name" maxlength="30"></label><button class="primary" id="joinRoom">Rejoindre</button>','join');$('joinRoom').onclick=join}
+function getName(){let n=$('name').value.trim();if(!n)throw Error('Écris ton prénom ou ton pseudo.');return n}
+function newCode(){return Math.random().toString(36).slice(2,8).toUpperCase()}
+async function create(){try{uid=await ready;let n=getName();delay=Number($('delay').value);totalRounds=Number($('rounds').value);code=newCode();let result=await runTransaction(root(),r=>r?undefined:{host:uid,mode,delay,totalRounds,phase:'lobby',turn:0,players:{[uid]:{name:n,score:0}}});if(!result.committed)throw Error('Réessaie de créer le salon.');listen()}catch(e){error(e)}}
+async function join(){try{uid=await ready;let n=getName();code=$('code').value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(code))throw Error('Code invalide.');let result=await change(r=>{if(r.phase!=='lobby'||Object.keys(r.players).length>=8)return;r.players[uid]??={name:n,score:0};return r});if(!result.committed)throw Error('Salon introuvable, complet ou déjà commencé.');listen()}catch(e){error(e)}}
+function nextRound(){return change(r=>{if(r.host!==uid||!['lobby','result'].includes(r.phase))return;if(r.phase==='lobby'){if(Object.keys(r.players).length<2)return;r.order=Object.keys(r.players).sort(()=>Math.random()-.5);r.turn=0;r.used=[]}else{r.turn++;if(r.turn>=(r.totalRounds||30)){r.phase='finished';return r}}return makeRound(r)})}
+function header(r){return `<p class="muted">Salon ${esc(code)} · Tour ${Math.min((r.turn||0)+1,r.totalRounds||30)} / ${r.totalRounds||30}</p>`}
+function ranking(r){return Object.values(r.players).sort((a,b)=>b.score-a.score).map((p,i)=>`<p>${i+1}. ${esc(p.name)} — ${p.score} point(s)</p>`).join('')}
+function render(){stop();if(!room)return;let r=room,host=r.host===uid,g=r.order&&guesser(r),clueIds=r.order&&cluers(r);if(r.phase==='lobby'){show(`<h2>En attente des joueurs</h2><p>Code : <b>${esc(code)}</b></p><p>${esc(r.totalRounds||30)} tours · ${r.delay===0?'Sans délai':(r.delay||30)+' secondes pour deviner'}</p>${Object.values(r.players).map(p=>`<p>${esc(p.name)}</p>`).join('')}<button id="invite">Partager l’invitation</button>${host?'<button class="primary" id="start">Lancer la partie</button>':'<p>En attente de l’hôte.</p>'}`,'game');$('invite').onclick=share;if(host)$('start').onclick=async()=>{if(Object.keys(r.players).length<2)return alert('Il faut au moins deux joueurs.');try{await nextRound()}catch(e){error(e)}};return}
+if(r.phase==='finished'){show(header(r)+'<h2>🏆 Classement final</h2>'+ranking(r)+'<button id="exit">Quitter</button>','game');$('exit').onclick=leave;return}
+if(r.phase==='number'){let mine=clueIds.includes(uid);show(header(r)+`<h2>Tour de ${esc(r.players[g].name)}</h2>`+(mine?'<p>Choisis un numéro de 1 à 5. Tu découvriras ton mot.</p>'+packs[r.pack].map((_,i)=>`<button data-number="${i}">${i+1}</button>`).join(' '):'<p>En attente du choix du mot.</p>'),'game');document.querySelectorAll('[data-number]').forEach(b=>b.onclick=()=>change(x=>{if(x.phase!=='number'||!cluers(x).includes(uid))return;x.word=packs[x.pack][Number(b.dataset.number)];x.phase='clues';return x}).catch(error));return}
+if(r.phase==='clues'){let mine=clueIds.includes(uid),count=clueCount(r);show(header(r)+`<h2>Indices</h2><p>${esc(r.players[g].name)} doit deviner.</p>`+(mine?`<p>Mot : <b>${esc(target(r))}</b></p><p>Écris ${count} indice(s), un mot par indice.</p>${Array.from({length:count},(_,i)=>`<label>Indice ${i+1}<input id="clue${i}" value="${esc(r.clues?.[uid]?.[i]||'')}"></label>`).join('')}<button class="primary" id="send">Envoyer mes indices</button>`:'<p>Attends que les autres joueurs donnent leurs indices.</p>')+`<p>${Object.keys(r.clues||{}).length}/${clueIds.length} joueur(s) ont répondu.</p>`,'game');if(mine)$('send').onclick=async()=>{let a=Array.from({length:count},(_,i)=>$('clue'+i).value.trim());if(a.some(v=>!v||v.split(/\s+/).length!==1||norm(v)===norm(target(r))))return alert('Chaque indice doit être un seul mot, différent du mot à deviner.');try{await change(x=>{if(x.phase!=='clues'||x.clues?.[uid])return;x.clues[uid]=a;if(cluers(x).every(id=>x.clues[id])){x.phase='answer';x.answerDeadline=x.delay?Date.now()+x.delay*1000:null}return x})}catch(e){error(e)}};return}
+if(r.phase==='answer'){let mine=uid===g;show(header(r)+`<h2>À toi de deviner, ${esc(r.players[g].name)} !</h2><div class="box">${Object.entries(r.clues).map(([id,a])=>`<p>${esc(r.players[id].name)} : ${a.map(esc).join(' · ')}</p>`).join('')}</div><p id="countdown"></p>`+(mine?'<label>Ta réponse<input id="guess" autocomplete="off"></label><button class="primary" id="answer">Valider ma réponse</button>':'<p>En attente de sa réponse.</p>'),'game');if(mine)$('answer').onclick=async()=>{let v=$('guess').value.trim();if(!v)return alert('Écris ta réponse.');try{await change(x=>{if(x.phase!=='answer'||guesser(x)!==uid||x.turn!==r.turn)return;x.guess=v;if(norm(v)===norm(target(x)))x.players[uid].score++;x.phase='result';x.revealedAt=Date.now();return x})}catch(e){error(e)}};if(!r.answerDeadline){$('countdown').textContent='Sans délai';return}const tick=()=>{let left=Math.max(0,Math.ceil((r.answerDeadline-Date.now())/1000));if($('countdown'))$('countdown').textContent='Temps restant : '+left+' s';if(!left){stop();if(host)change(x=>{if(x.phase!=='answer'||x.turn!==r.turn||x.answerDeadline!==r.answerDeadline||Date.now()<x.answerDeadline)return;x.guess='';x.phase='result';x.revealedAt=Date.now();return x}).catch(error)}};tick();if(r.answerDeadline>Date.now())timer=setInterval(tick,250);return}
+if(r.phase==='result'){show(header(r)+`<h2>${r.guess?norm(r.guess)===norm(target(r))?'Bravo ! Bonne réponse 🎉':'Mauvaise réponse':'Temps écoulé !'}</h2><div class="word">${esc(target(r))}</div><p>Réponse : ${esc(r.guess||'Aucune réponse')}</p>${ranking(r)}`+(host?`<button class="primary" id="next">${r.turn+1>=(r.totalRounds||30)?'Voir le classement final':'Tour suivant'}</button>`:'<p>En attente de l’hôte.</p>'),'game');if(host)$('next').onclick=()=>nextRound().catch(error)}
 }
-function quitterSalon(){
-if(room&&!confirm('Veux-tu vraiment quitter le salon ? La partie continuera sans cet écran.'))return false;
-clearInterval(timer);unsub?.();unsub=null;room=null;code=null;
-history.replaceState(null,'',location.pathname);
-return true;
-}
-document.getElementById('navRetour').onclick=()=>{
-if(room){if(!quitterSalon())return;screen='choice';}
-else if(screen==='create'||screen==='join')screen='choice';
-else if(screen==='choice')screen='modes';
-else if(screen==='modes')screen='home';
-home();
-};
-document.getElementById('navAccueil').onclick=()=>{if(!quitterSalon())return;screen='home';home()};
-document.getElementById('navJeux').onclick=()=>{if(!quitterSalon())return;window.location.href='../index.html'};
-function home(){
-if(screen==='modes'){show(wrap(`<h2>Choisis ton mode</h2>${[['distance','À distance'],['face','Face à face']].map(([v,t])=>`<button class="secondary" id="${v}">${t}</button>`).join('')}<button id="one" class="secondary">Un seul téléphone</button>`));['distance','face','one'].forEach(x=>bind(x,()=>{mode=x;screen='choice';home()}));return}
-if(screen==='choice'){show(wrap(`<h2>${mode==='distance'?'À distance':mode==='face'?'Face à face':'Un seul téléphone'}</h2><button id="create">Créer un salon</button><button id="join" class="secondary">Intégrer un salon</button>`));bind('create',()=>{screen='create';home()});bind('join',()=>{screen='join';home()});return}
-if(screen==='create'||screen==='join'){
-let creating=screen==='create';
-show(wrap(`<h2>${creating?'Créer un salon':'Intégrer un salon'}</h2><input id="name" placeholder="Ton prénom" maxlength="24">${creating?'<select id="max">'+Array.from({length:11},(_,i)=>`<option value="${i+2}">${i+2} joueurs</option>`).join('')+'</select>':'<input id="code" placeholder="Code du salon" maxlength="6">'}<button id="go">Valider</button>`));
-bind('go',async()=>{
-if(busy)return;let name=document.getElementById('name').value.trim();if(!name)return err('Entre ton prénom.');
-let c=creating?Math.random().toString(36).slice(2,8).toUpperCase():document.getElementById('code').value.trim().toUpperCase();
-if(!/^[A-Z0-9]{6}$/.test(c))return err('Code invalide.');if(!me)return err('Connexion Firebase en cours. Réessaie.');
-let max=creating?Number(document.getElementById('max').value):null;busy=true;document.getElementById('go').disabled=true;
-try{
-let roomRef=ref(db,'rooms/'+c),initial=await get(roomRef);
-if(!creating&&!initial.exists())return err('Ce salon n’existe pas. Vérifie le code.');
-if(creating&&initial.exists())return err('Code déjà utilisé. Crée un autre salon.');
-let firstAttempt=true;
-let result=await runTransaction(roomRef,r=>{
-if(creating){if(r)return;return{host:me,mode,max,phase:'lobby',players:{[me]:{name,score:0}}};}
-if(!r&&firstAttempt)r=initial.val();firstAttempt=false;if(!r||r.phase!=='lobby')return;
-let players=r.players||{};if(!players[me]&&Object.keys(players).length>=r.max)return;
-return{...r,players:{...players,[me]:{name,score:players[me]?.score||0}}};
-});
-if(!result.committed){let current=result.snapshot.val();if(!current)return err('Salon introuvable.');if(current.phase!=='lobby')return err('La partie a déjà commencé.');if(Object.keys(current.players||{}).length>=current.max)return err('Le salon est complet.');return err('Connexion au salon impossible. Réessaie.')}
-code=c;unsub?.();unsub=onValue(roomRef,s=>{room=s.val();render()},err);
-}catch(e){err(e)}finally{busy=false;let b=document.getElementById('go');if(b)b.disabled=false;}
-});return}
-show(wrap(`<h2>Bienvenue !</h2><p>Devine le mot grâce aux indices de tes amis.</p><button id="begin">Commencer le jeu</button>`));bind('begin',()=>{screen='modes';home()});
-let c=new URLSearchParams(location.search).get('room');if(c){screen='join';home();document.getElementById('code').value=c;}
-}
-home();
-try{
-let a=initializeApp(cfg);auth=getAuth(a);db=getDatabase(a);await signInAnonymously(auth);me=auth.currentUser.uid;
-onValue(ref(db,'.info/serverTimeOffset'),s=>offset=s.val()||0);
-}catch(e){show(wrap(`<h2>Connexion Firebase impossible</h2><p>${esc(e.message)}</p><p>Vérifie la configuration Firebase et l’authentification anonyme.</p>`))}
+async function share(){let url=location.href.split('?')[0]+'?salon='+encodeURIComponent(code),text='Rejoins mon salon À MOT COUVERT ! Code : '+code+' · '+url;try{if(navigator.share)await navigator.share({text});else if(navigator.clipboard){await navigator.clipboard.writeText(text);alert('Invitation copiée.')}else alert(text)}catch(e){if(e.name!=='AbortError')error(e)}}
+showHome();let invite=new URLSearchParams(location.search).get('salon');if(invite){showJoin();$('code').value=invite.toUpperCase()}
 </script></body></html>
