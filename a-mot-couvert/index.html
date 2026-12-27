@@ -1,12 +1,24 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>À MOT COUVERT</title>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>À MOT COUVERT</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#412064,#10091d 55%,#090611);color:white;font:16px system-ui;min-height:100vh;padding:24px 18px 50px}main{max-width:480px;margin:auto}h1{font:42px Georgia;color:#f5d389;text-align:center;letter-spacing:2px;margin:26px 0}h2{font:29px Georgia;color:#f5d389}h3{color:#f5d389}button,input,select{font:inherit;width:100%;padding:14px;border-radius:12px;margin:7px 0;border:1px solid #aa8748;background:#21132f;color:white}button{cursor:pointer;background:linear-gradient(120deg,#f9df9c,#ad823b);color:#21132f;font-weight:700}button.secondary{background:#21132f;color:#f5d389}button:disabled{opacity:.45}input::placeholder{color:#bdb2ca}.panel{background:#190f28;border:1px solid #59416c;border-radius:22px;padding:20px;margin:14px 0}.muted{color:#c3b4d2}.words{display:grid;grid-template-columns:1fr 1fr;gap:8px}.word{padding:12px;border:1px solid #71568b;border-radius:10px;text-align:center}.good{color:#82e6a7}.bad,#error{color:#ff879b}.center{text-align:center}.small{font-size:13px}.logo{font-size:13px;letter-spacing:5px;text-align:center;color:#e5c27b;margin-top:30px}
-</style></head><body><main id="app"></main><script type="module">
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 50% 0,#412064,#10091d 55%,#090611);color:white;font:16px system-ui;min-height:100vh;padding:24px 18px calc(110px + env(safe-area-inset-bottom))}
+main{max-width:480px;margin:auto}h1{font:42px Georgia;color:#f5d389;text-align:center;letter-spacing:2px;margin:26px 0}h2{font:29px Georgia;color:#f5d389}h3{color:#f5d389}
+button,input,select{font:inherit;width:100%;padding:14px;border-radius:12px;margin:7px 0;border:1px solid #aa8748;background:#21132f;color:white}button{cursor:pointer;background:linear-gradient(120deg,#f9df9c,#ad823b);color:#21132f;font-weight:700}button.secondary{background:#21132f;color:#f5d389}button:disabled{opacity:.45}input::placeholder{color:#bdb2ca}
+.panel{background:#190f28;border:1px solid #59416c;border-radius:22px;padding:20px;margin:14px 0}.muted{color:#c3b4d2}.words{display:grid;grid-template-columns:1fr 1fr;gap:8px}.word{padding:12px;border:1px solid #71568b;border-radius:10px;text-align:center}.good{color:#82e6a7}.bad,#error{color:#ff879b}.center{text-align:center}.small{font-size:13px}.logo{font-size:13px;letter-spacing:5px;text-align:center;color:#e5c27b;margin-top:30px}
+.navigation-jeu{position:fixed;bottom:0;left:0;width:100%;z-index:9999;display:flex;gap:6px;padding:10px 12px;padding-bottom:calc(10px + env(safe-area-inset-bottom));background:#190f28;border-top:1px solid #aa8748}
+.navigation-jeu button{flex:1;min-width:0;width:auto;margin:0;padding:12px 3px;font-size:clamp(9px,2.7vw,12px);white-space:nowrap;border:1px solid #aa8748;background:#21132f;color:#f5d389}
+</style></head><body>
+<main id="app"></main>
+<nav class="navigation-jeu" aria-label="Navigation">
+<button id="navRetour">← Retour</button><button id="navAccueil">⌂ Accueil du jeu</button><button id="navJeux">✦ Tous les jeux</button>
+</nav>
+<script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js';
 import {getAuth,signInAnonymously} from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
 import {getDatabase,ref,get,onValue,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js';
-
 const cfg={apiKey:'AIzaSyCiiGnijYlZMiqsF0m7_4Ekt06c5_Td9dI',authDomain:'a-mot-couvert.firebaseapp.com',databaseURL:'https://a-mot-couvert-default-rtdb.firebaseio.com',projectId:'a-mot-couvert',storageBucket:'a-mot-couvert.firebasestorage.app',messagingSenderId:'414490675052',appId:'1:414490675052:web:6b5a02a76ba7bc356ad549'};
 const app=document.querySelector('#app');
 let db,auth,me,code,room,unsub,mode='distance',screen='home',busy=false,timer,offset=0;
@@ -26,21 +38,19 @@ function show(html){app.innerHTML='<div class="logo">LE JEU ENTRE AMIS</div><h1>
 function wrap(s){return `<section class="panel">${s}<p id="error" role="alert"></p></section>`}
 function err(e){let el=document.getElementById('error');if(el)el.textContent=e?.message||String(e);else alert(e?.message||e)}
 function bind(id,fn){document.getElementById(id)?.addEventListener('click',fn)}
-async function change(fn){if(busy)return;busy=true;try{await runTransaction(ref(db,'rooms/'+code),r=>{if(!r)return;return fn(r)||r})}catch(e){err(e)}finally{busy=false}}
+async function change(fn){if(busy)return;busy=true;try{await runTransaction(ref(db,'rooms/'+code),r=>r?fn(r)||r:undefined)}catch(e){err(e)}finally{busy=false}}
 function makeRound(r){let available=packs.map((_,i)=>i).filter(i=>!(r.used||[]).includes(i));if(!available.length){r.phase='finished';return r}let index=available[Math.floor(Math.random()*available.length)];r.used=[...(r.used||[]),index];r.packIndex=index;r.words=packs[index];r.number=null;r.clues={};r.answer='';r.correct=false;r.revealedAt=null;r.phase='number';return r}
 function init(r){r.order=ids(r).sort(()=>Math.random()-.5);r.turn=0;r.used=[];Object.values(r.players).forEach(p=>p.score=0);return makeRound(r)}
 function next(r){r.turn++;return makeRound(r)}
 function render(){
 clearInterval(timer);if(!room){home();return}
-let r=room,ps=ids(r);
-let head=`<p class="muted center">Salon ${esc(code)} · ${ps.length}/${r.max}</p>`;
+let r=room,ps=ids(r),head=`<p class="muted center">Salon ${esc(code)} · ${ps.length}/${r.max}</p>`;
 if(r.phase==='lobby'){
 show(head+wrap(`<h2>Salon privé</h2><p>Code : <b>${esc(code)}</b></p><p>${esc(r.mode)}</p><h3>Joueurs</h3>${ps.map(x=>`<p>${esc(player(r,x).name)}${x===r.host?' · Hôte':''}${x===me?' · Moi':''}</p>`).join('')}<button id="invite" class="secondary">Envoyer l’invitation</button>${isHost(r)?`<button id="start" ${ps.length<2?'disabled':''}>Commencer la partie</button>`:'<p>En attente de l’hôte…</p>'}`));
 bind('invite',async()=>{let url=location.href.split('?')[0]+'?room='+code;let text='Rejoins-moi sur À MOT COUVERT ! Code : '+code+'\n'+url;try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);alert('Invitation copiée')}}catch{}});
 bind('start',()=>change(x=>isHost(x)&&ids(x).length>=2&&x.phase==='lobby'?init(x):x));return}
-if(r.phase==='finished'){show(head+wrap(`<h2>Partie terminée !</h2>${ps.map(x=>`<p>${esc(player(r,x).name)} : ${player(r,x).score||0} point(s)</p>`).join('')}<button id="home">Accueil</button>`));bind('home',()=>location.href=location.pathname);return}
-let g=guesser(r),gname=player(r,g)?.name||'Joueur';
-head+=`<p class="center">À ${esc(gname)} de deviner</p>`;
+if(r.phase==='finished'){show(head+wrap(`<h2>Partie terminée !</h2>${ps.map(x=>`<p>${esc(player(r,x).name)} : ${player(r,x).score||0} point(s)</p>`).join('')}<button id="home">Accueil</button>`));bind('home',()=>document.getElementById('navAccueil').click());return}
+let g=guesser(r),gname=player(r,g)?.name||'Joueur';head+=`<p class="center">À ${esc(gname)} de deviner</p>`;
 if(r.phase==='number'){
 show(head+wrap(isGuess(r)?`<h2>Choisis un numéro</h2><p>Les autres joueurs voient les cinq mots. Annonce ton numéro à voix haute.</p><div class="words">${[1,2,3,4,5].map(n=>`<button id="n${n}">${n}</button>`).join('')}</div>`:`<h2>Les cinq mots</h2><div class="words">${r.words.map((w,i)=>`<div class="word">${i+1}. ${esc(w)}</div>`).join('')}</div><p>Attends que ${esc(gname)} choisisse et annonce son numéro.</p>`));
 [1,2,3,4,5].forEach(n=>bind('n'+n,()=>change(x=>{if(isGuess(x)&&x.phase==='number'){x.number=n;x.phase='clues'}return x})));return}
@@ -59,6 +69,21 @@ if(r.phase==='result'){
 let update=()=>{let elapsed=typeof r.revealedAt==='number'?Date.now()+offset-r.revealedAt:0;let left=Math.max(0,Math.ceil((15000-elapsed)/1000));let el=document.getElementById('next');if(el){el.disabled=!isHost(r)&&left>0;el.textContent=left>0&&!isHost(r)?`Disponible dans ${left} s`:'Partie suivante';}};
 show(head+wrap(`<h2 class="${r.correct?'good':'bad'}">${r.correct?'Bonne réponse !':'Mauvaise réponse'}</h2><p>Mot à trouver</p><h2 class="good">${esc(target(r))}</h2><p>Réponse donnée par ${esc(gname)}</p><h2 class="${r.correct?'good':'bad'}">${esc(r.answer)}</h2><h3>Scores</h3>${ps.map(x=>`<p>${esc(player(r,x).name)} : <b>${player(r,x).score||0} point(s)</b></p>`).join('')}<button id="next">Partie suivante</button><p class="small muted">L’hôte peut avancer immédiatement. Les autres joueurs après 15 secondes.</p>`));update();timer=setInterval(update,500);bind('next',()=>change(x=>{let elapsed=Date.now()+offset-(typeof x.revealedAt==='number'?x.revealedAt:Infinity);return x.phase==='result'&&x.turn===r.turn&&(isHost(x)||elapsed>=15000)?next(x):x}));}
 }
+function quitterSalon(){
+if(room&&!confirm('Veux-tu vraiment quitter le salon ? La partie continuera sans cet écran.'))return false;
+clearInterval(timer);unsub?.();unsub=null;room=null;code=null;
+history.replaceState(null,'',location.pathname);
+return true;
+}
+document.getElementById('navRetour').onclick=()=>{
+if(room){if(!quitterSalon())return;screen='choice';}
+else if(screen==='create'||screen==='join')screen='choice';
+else if(screen==='choice')screen='modes';
+else if(screen==='modes')screen='home';
+home();
+};
+document.getElementById('navAccueil').onclick=()=>{if(!quitterSalon())return;screen='home';home()};
+document.getElementById('navJeux').onclick=()=>{if(!quitterSalon())return;window.location.href='../index.html'};
 function home(){
 if(screen==='modes'){show(wrap(`<h2>Choisis ton mode</h2>${[['distance','À distance'],['face','Face à face']].map(([v,t])=>`<button class="secondary" id="${v}">${t}</button>`).join('')}<button id="one" class="secondary">Un seul téléphone</button>`));['distance','face','one'].forEach(x=>bind(x,()=>{mode=x;screen='choice';home()}));return}
 if(screen==='choice'){show(wrap(`<h2>${mode==='distance'?'À distance':mode==='face'?'Face à face':'Un seul téléphone'}</h2><button id="create">Créer un salon</button><button id="join" class="secondary">Intégrer un salon</button>`));bind('create',()=>{screen='create';home()});bind('join',()=>{screen='join';home()});return}
@@ -69,61 +94,17 @@ bind('go',async()=>{
 if(busy)return;let name=document.getElementById('name').value.trim();if(!name)return err('Entre ton prénom.');
 let c=creating?Math.random().toString(36).slice(2,8).toUpperCase():document.getElementById('code').value.trim().toUpperCase();
 if(!/^[A-Z0-9]{6}$/.test(c))return err('Code invalide.');if(!me)return err('Connexion Firebase en cours. Réessaie.');
-let max=creating?Number(document.getElementById('max').value):null;
-busy=true;document.getElementById('go').disabled=true;
+let max=creating?Number(document.getElementById('max').value):null;busy=true;document.getElementById('go').disabled=true;
 try{
 let roomRef=ref(db,'rooms/'+c),initial=await get(roomRef);
 if(!creating&&!initial.exists())return err('Ce salon n’existe pas. Vérifie le code.');
 if(creating&&initial.exists())return err('Code déjà utilisé. Crée un autre salon.');
-let firstAttempt = true;
-
-let result = await runTransaction(roomRef, r => {
-
-if (creating) {
-if (r) return;
-
-return {
-host: me,
-mode: mode,
-max: max,
-phase: 'lobby',
-players: {
-[me]: {
-name: name,
-score: 0
-}
-}
-};
-}
-
-if (!r && firstAttempt) {
-r = initial.val();
-}
-
-firstAttempt = false;
-
-if (!r) return;
-
-if (r.phase !== 'lobby') return;
-
-let players = r.players || {};
-
-if (!players[me] &&
-Object.keys(players).length >= r.max) {
-return;
-}
-
-return {
-...r,
-players: {
-...players,
-[me]: {
-name: name,
-score: players[me]?.score || 0
-}
-}
-};
-
+let firstAttempt=true;
+let result=await runTransaction(roomRef,r=>{
+if(creating){if(r)return;return{host:me,mode,max,phase:'lobby',players:{[me]:{name,score:0}}};}
+if(!r&&firstAttempt)r=initial.val();firstAttempt=false;if(!r||r.phase!=='lobby')return;
+let players=r.players||{};if(!players[me]&&Object.keys(players).length>=r.max)return;
+return{...r,players:{...players,[me]:{name,score:players[me]?.score||0}}};
 });
 if(!result.committed){let current=result.snapshot.val();if(!current)return err('Salon introuvable.');if(current.phase!=='lobby')return err('La partie a déjà commencé.');if(Object.keys(current.players||{}).length>=current.max)return err('Le salon est complet.');return err('Connexion au salon impossible. Réessaie.')}
 code=c;unsub?.();unsub=onValue(roomRef,s=>{room=s.val();render()},err);
@@ -134,7 +115,6 @@ let c=new URLSearchParams(location.search).get('room');if(c){screen='join';home(
 }
 home();
 try{
-if(cfg.apiKey.startsWith('REMPLACE'))throw Error('Ajoute ta clé API Web Firebase dans le fichier index.html.');
 let a=initializeApp(cfg);auth=getAuth(a);db=getDatabase(a);await signInAnonymously(auth);me=auth.currentUser.uid;
 onValue(ref(db,'.info/serverTimeOffset'),s=>offset=s.val()||0);
 }catch(e){show(wrap(`<h2>Connexion Firebase impossible</h2><p>${esc(e.message)}</p><p>Vérifie la configuration Firebase et l’authentification anonyme.</p>`))}
