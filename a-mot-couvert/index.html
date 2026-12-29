@@ -39,9 +39,9 @@ const packs=[
 'Orchidée|Tracteur|Gaufre|Parachute|Méduse'] .map(x=>x.split('|'));
 const $=id=>document.getElementById(id),esc=v=>{let e=document.createElement('span');e.textContent=v??'';return e.innerHTML},norm=v=>v.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 let uid,code,room,unsub,mode='distance',delay=30,clueDelay=60,totalRounds=10,maxPlayers=4,timer,screen='home';
-const music=new Audio('./music.mp3');music.loop=true;music.volume=.3;music.addEventListener('ended',()=>{if(!music.paused)music.play().catch(()=>{})});let drawingUnsub=null;
+const music=new Audio(new URL('./music.mp3',document.baseURI).href);music.loop=true;music.volume=.3;music.addEventListener('ended',()=>{if(!music.paused)music.play().catch(()=>{})});let drawingUnsub=null;
 const controls=document.createElement('div');controls.innerHTML='<button id="musicToggle" type="button">🔇 Musique</button><input id="musicVolume" aria-label="Volume" type="range" min="0" max="1" step=".1" value=".3">';document.querySelector('main').append(controls);
-$('musicToggle').onclick=async()=>{if(music.paused){try{await music.play();$('musicToggle').textContent='🔊 Musique'}catch{alert('Ajoute ton fichier music.mp3 dans le dossier du jeu.')}}else{music.pause();$('musicToggle').textContent='🔇 Musique'}};
+$('musicToggle').onclick=async()=>{if(music.paused){try{await music.play();$('musicToggle').textContent='🔊 Musique'}catch(e){const detail=music.error;alert(detail?'Le navigateur ne peut pas lire la musique (erreur '+detail.code+'). Vérifie le format du fichier.':'La lecture a été bloquée : appuie de nouveau sur Musique.')}}else{music.pause();$('musicToggle').textContent='🔇 Musique'}};
 $('musicVolume').oninput=e=>music.volume=Number(e.target.value);
 const root=()=>ref(db,'rooms/'+code);
 const player=r=>r.players[uid],guesser=r=>r.order[r.turn%r.order.length],cluers=r=>r.order.filter(x=>x!==guesser(r)),clueCount=r=>r.order.length===2?4:r.order.length===3?2:1;
