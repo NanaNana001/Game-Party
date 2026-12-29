@@ -64,5 +64,82 @@ if(phase==='result'){show('onlineResult',title('Résultat')+`<p>${esc(r.result||
 window.onlineResult=async()=>{let r=(await db.get(db.ref(db.db,'impostorRooms/'+room))).val();let votes=r.votes||{};if(mode==='present'){if(!votes[uid]){alert('Indique le suspect désigné à main levée.');return}let id=votes[uid];await sync('result',(cards[onlinePlayers[id]]?.impostor?'Imposteur découvert : ':'Les imposteurs gagnent. Suspect : ')+onlinePlayers[id]);await sync('phase','result');return}if(Object.keys(votes).length<players.length){alert('Tous les joueurs doivent voter.');return}let counts={};Object.values(votes).forEach(id=>counts[id]=(counts[id]||0)+1);let ids=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]);let result=counts[ids[0]]===counts[ids[1]]?'Égalité — nouvelle manche nécessaire.':(cards[onlinePlayers[ids[0]]]?.impostor?'Imposteur découvert : ':'Les imposteurs gagnent. Suspect : ')+onlinePlayers[ids[0]];await sync('result',result);await sync('phase','result')};
 const oldHome=window.home;window.home=()=>{oldHome();let match=location.hash.match(/^#join-([A-Z0-9]{6})$/i);if(match){mode='online';lobbyMenu();document.getElementById('code').value=match[1].toUpperCase()}};
 
+
+// Mode solo autonome : aucune connexion Firebase, aucun chat.
+const soloHints={
+'Pizza':['Four','Fromage','Italien','Partage','Rond'],
+'Tarte':['Pâte','Dessert','Four','Partage','Garniture'],
+'Banane':['Jaune','Courbé','Éplucher','Tropical','Fruit'],
+'Mangue':['Tropical','Juteux','Noyau','Sucré','Fruit'],
+'Chocolat':['Cacao','Fondant','Tablette','Gourmand','Brun'],
+'Caramel':['Sucré','Fondant','Brun','Gourmand','Collant'],
+'Burger':['Pain','Garniture','Rapide','Rond','Empilé'],
+'Sandwich':['Pain','Garniture','Rapide','Transportable','Empilé'],
+'Chat':['Moustaches','Griffes','Félin','Souple','Ronronnement'],
+'Chien':['Fidèle','Promenade','Aboyer','Compagnon','Pattes'],
+'Lion':['Crinière','Savane','Félin','Puissant','Rugissement'],
+'Tigre':['Rayures','Félin','Puissant','Griffes','Chasseur'],
+'Dauphin':['Intelligent','Nageoires','Marin','Sauts','Sociable'],
+'Baleine':['Immense','Marin','Souffle','Nageoires','Mammifère'],
+'Téléphone':['Appels','Écran','Poche','Communication','Connecté'],
+'Tablette':['Écran','Tactile','Portable','Divertissement','Plate'],
+'Chaise':['Assise','Dossier','Meuble','Pieds','S’asseoir'],
+'Fauteuil':['Confort','Assise','Accoudoirs','Meuble','Repos'],
+'Lampe':['Lumière','Éclairage','Interrupteur','Brillance','Maison'],
+'Bougie':['Flamme','Cire','Lumière','Chaleur','Mèche'],
+'Plage':['Sable','Mer','Vacances','Soleil','Baignade'],
+'Rivière':['Courant','Eau','Nature','Baignade','Berges'],
+'Bokit':['Guadeloupe','Friture','Pain','Garniture','Créole'],
+'Agoulou':['Guadeloupe','Sandwich','Gourmand','Garniture','Créole'],
+'Basse-Terre':['Guadeloupe','Montagne','Soufrière','Ville','Île'],
+'Pointe-à-Pitre':['Guadeloupe','Port','Commerce','Ville','Île'],
+'Mariage':['Alliance','Union','Cérémonie','Engagement','Couple'],
+'Fiançailles':['Promesse','Bague','Engagement','Couple','Union'],
+'Baiser':['Lèvres','Affection','Intimité','Tendresse','Couple'],
+'Câlin':['Bras','Affection','Tendresse','Chaleur','Couple'],
+'Jalousie':['Émotion','Possessivité','Couple','Insécurité','Sentiment'],
+'Méfiance':['Doute','Prudence','Soupçon','Incertitude','Sentiment'],
+'Médecin':['Santé','Diagnostic','Patient','Cabinet','Soins'],
+'Infirmier':['Soins','Patient','Santé','Pansement','Hôpital'],
+'Professeur':['Classe','Enseignement','Élèves','École','Transmission'],
+'Formateur':['Apprentissage','Transmission','Formation','Adultes','Compétences'],
+'Cinéma':['Écran','Film','Salle','Projection','Popcorn'],
+'Théâtre':['Scène','Public','Spectacle','Rideau','Comédiens'],
+'Acteur':['Rôle','Interprétation','Scène','Caméra','Personnage'],
+'Chanteur':['Voix','Musique','Micro','Scène','Mélodie'],
+'France':['Europe','Paris','Drapeau','Hexagone','Pays'],
+'Espagne':['Europe','Madrid','Ibérique','Drapeau','Pays'],
+'Brésil':['Rio','Carnaval','Amérique','Football','Pays'],
+'Argentine':['Buenos Aires','Tango','Amérique','Football','Pays'],
+'Robe':['Vêtement','Élégance','Tissu','Manches','Tenue'],
+'Jupe':['Vêtement','Taille','Tissu','Élégance','Tenue'],
+'Sac':['Transport','Accessoire','Rangement','Poignée','Affaires'],
+'Pochette':['Accessoire','Petite','Élégance','Rangement','Main']
+};
+const soloKey=x=>String(x).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const soloNames=['Alex','Lina','Noah','Maya','Léo','Emma','Jade','Enzo','Inès','Lucas','Zoé','Nina'];
+let soloIndex=0,soloOrder=[],soloHistory=[],soloBallots={},soloTied=[],soloRoundHints={},soloTimer=null,soloDeadline=0,soloUsed=new Set(),soloSelectedWord='';
+const soloShuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const soloPick=a=>a[Math.floor(Math.random()*a.length)];
+function soloSetup(){show('join',title('Mode solo')+'<div class="card"><label>Ton prénom'+field('name','Ton prénom')+'</label><label>Nombre total de joueurs (toi compris)<select id="soloCount">'+Array.from({length:11},(_,i)=>`<option value="${i+2}" ${i===3?'selected':''}>${i+2} joueurs</option>`).join('')+'</select></label><p class="muted">Les autres joueurs sont des robots. Aucun chat ni discussion.</p></div>'+btn('Commencer','soloStart()'))}
+window.startMode=()=>{readSettings();if(mode==='solo')soloSetup();else if(mode==='local'){initLocal();addPlayer()}else lobbyMenu()};
+window.soloStart=()=>{let n=value('name');if(!n){alert('Saisis ton prénom.');return}me=n;players=[me,...soloShuffle(soloNames).filter(x=>soloKey(x)!==soloKey(me)).slice(0,Number(value('soloCount'))-1)];scores={};players.forEach(p=>scores[p]=0);soloUsed.clear();soloPrepare()};
+function soloPrepare(){prepare();let pair=cards[me].main;if(soloUsed.has(pair)){for(let i=0;i<20&&soloUsed.has(cards[me].main);i++)assign()}soloUsed.add(cards[me].main);round=1;soloHistory=[];soloRoundHints={};soloTied=[];soloAttempt=0;soloOrder=soloShuffle(players);soloIndex=0;soloSelectedWord=cards[me].main;soloCard()}
+function soloCardV2(){let c=cards[me];show('soloCard',title('Ta carte secrète')+`<div class="card secret"><p>${c.impostor?'🕵️ IMPOSTEUR':'JOUEUR'}</p><strong>${esc(c.word||'Aucun mot')}</strong><p class="muted">${c.impostor?'Cache ton rôle et essaie de comprendre le mot.':'Donne des indices sans dire ton mot.'}</p></div><p>Joueurs : ${players.map(esc).join(' · ')}</p>`+btn('Commencer les indices','soloClue()'))}
+function soloBotHint(p){let c=cards[p],list=soloHints[c.word]||['Discret','Mystérieux','Curieux','Surprenant','Original'];let used=new Set(Object.values(soloHistory.flatMap(x=>x.items)).map(x=>soloKey(x.hint)));let available=soloShuffle(list).filter(x=>!used.has(soloKey(x)));return available[0]||list[(round-1)%list.length]}
+window.soloSend=(timeout=false)=>{let v=value('soloInput');if(!v&&!timeout){alert('Écris un indice.');return}if(v&&soloKey(v)===soloKey(cards[me].word)){alert('Tu ne peux pas révéler ton mot.');return}if(v&&!settings.repeat&&Object.values(soloRoundHints).flat().some(x=>soloKey(x.hint)===soloKey(v))){alert('Cet indice a déjà été donné.');return}clearInterval(soloTimer);soloRoundHints[round].push({p:me,hint:v||'Aucun indice'});soloIndex++;soloClue()};
+function soloClue(){clearInterval(soloTimer);let items=soloRoundHints[round]||[];soloRoundHints[round]=items;if(soloIndex>=soloOrder.length){soloHistory.push({round,items:[...items]});show('soloClue',title(`Fin du tour ${round}`)+`<div class="card">${items.map(x=>`<p><strong>${esc(x.p)}</strong> : ${esc(x.hint)}</p>`).join('')}</div>`+btn(round<settings.rounds?'Tour suivant':'Passer au vote','soloNext()'));return}let currentPlayer=soloOrder[soloIndex];let history=Object.entries(soloRoundHints).map(([r,rows])=>`<h3>Tour ${r}</h3>`+rows.map(x=>`<p><strong>${esc(x.p)}</strong> : ${esc(x.hint)}</p>`).join('')).join('');if(currentPlayer!==me){let hint=soloBotHint(currentPlayer);items.push({p:currentPlayer,hint});soloIndex++;show('soloClue',title(`Tour ${round} / ${settings.rounds}`)+`<div class="card"><p><strong>${esc(currentPlayer)}</strong> a donné son indice.</p>${history}<p><strong>${esc(currentPlayer)}</strong> : ${esc(hint)}</p></div>`+btn(soloIndex===soloOrder.length?'Terminer les indices':'Joueur suivant','soloClue()'));return}show('soloClue',title(`Tour ${round} / ${settings.rounds}`)+`<div class="card">${history||'<p>Tu es le premier à donner un indice.</p>'}<p>C’est à toi de jouer.</p><input id="soloInput" maxlength="60" placeholder="Ton indice" autocomplete="off"><p id="soloClock" class="muted"></p></div>`+btn('Envoyer mon indice','soloSend()'));let delay=Number(settings.clueDelay||0);if(delay>0){soloDeadline=Date.now()+delay*1000;soloTimer=setInterval(()=>{let left=Math.max(0,Math.ceil((soloDeadline-Date.now())/1000));let e=document.getElementById('soloClock');if(e)e.textContent=left+' secondes';if(left===0)soloSend(true)},200)}}
+window.soloClue=soloClue;
+window.soloNext=()=>{if(round<settings.rounds){round++;soloIndex=0;soloOrder=soloShuffle(players);soloClue();return}soloTied=players.filter(p=>p!==me);soloVoteScreen(false)};
+function soloVoteScreen(tie){show('soloVote',title(tie?'Égalité : départage les suspects':'Vote')+`<p>${tie?'Vote uniquement parmi les joueurs à égalité.':'Qui est l’imposteur ?'}</p>`+soloTied.filter(p=>p!==me).map(p=>btn(esc(p),`soloVote(${players.indexOf(p)})`)).join(''))}
+window.soloVote=i=>{let chosen=players[i];if(!soloTied.includes(chosen)||chosen===me)return;let counts=Object.fromEntries(soloTied.map(p=>[p,0]));counts[chosen]++;soloBallots={[me]:chosen};for(let bot of players.filter(p=>p!==me)){let candidates=soloTied.filter(p=>p!==bot);if(!candidates.length)continue;let known=new Set((soloHints[cards[bot].word]||[]).map(soloKey));let ranked=candidates.map(p=>{let hints=soloHistory.flatMap(x=>x.items).filter(x=>x.p===p);let unknown=hints.filter(x=>!known.has(soloKey(x.hint))).length;return {p,score:unknown/Math.max(1,hints.length)}});let best=Math.max(...ranked.map(x=>x.score));let target=soloPick(ranked.filter(x=>x.score===best)).p;soloBallots[bot]=target;counts[target]++}let max=Math.max(...Object.values(counts));let tied=Object.keys(counts).filter(p=>counts[p]===max);let detail=Object.entries(soloBallots).map(([p,t])=>`<p>${esc(p)} vote pour ${esc(t)}</p>`).join('');if(tied.length>1&&tied.some(p=>p!==me)){soloTied=tied;show('soloTie',title('Égalité')+`<div class="card">${detail}<p>À égalité : ${tied.map(esc).join(', ')}</p></div>`+btn('Départager','soloRevote()'));return}soloResolve(players.indexOf(tied[0]),detail)};
+window.soloRevote=()=>soloVoteScreen(true);
+window.soloResolve=(i,detail='')=>{soloSuspect=players[i];if(cards[soloSuspect].impostor&&Number(settings.chance)>0){soloAttempt=0;if(soloSuspect===me){show('soloGuess',title('Dernière chance')+`<div class="card">${detail}<p>Tu as été désigné ! Devine le mot secret.</p></div>`+field('soloGuessInput','Mot secret')+btn('Valider','soloGuess()'))}else{let hints=soloHistory.flatMap(x=>x.items).filter(x=>x.p!==soloSuspect);let known=hints.filter(x=>(soloHints[soloSelectedWord]||[]).map(soloKey).includes(soloKey(x.hint))).length;let success=hints.length>0&&known/hints.length>.7;show('soloBotGuess',title('Dernière chance')+`<div class="card">${detail}<p>${esc(soloSuspect)} propose : <strong>${esc(success?soloSelectedWord:'Un autre mot')}</strong></p></div>`+btn('Voir le résultat',`soloFinish(${success})`))}return}soloFinish(false,detail)};
+window.soloGuess=()=>{let g=value('soloGuessInput');if(!g){alert('Écris un mot.');return}if(soloKey(g)===soloKey(soloSelectedWord)){soloFinish(true);return}soloAttempt++;if(soloAttempt<Number(settings.chance)){document.getElementById('soloGuessInput').value='';app.insertAdjacentHTML('beforeend','<p>Essaie encore.</p>')}else soloFinish(false)};
+window.soloFinish=(guessed,detail='')=>{let impostors=players.filter(p=>cards[p].impostor);let won=!impostors.includes(soloSuspect)||guessed;players.forEach(p=>{if(cards[p].impostor===won)scores[p]++});show('result',title(won?'Les imposteurs gagnent !':'Les joueurs gagnent !')+`<div class="card">${detail}<p>Joueur désigné : <strong>${esc(soloSuspect)}</strong></p><p>${impostors.includes(soloSuspect)?'Imposteur démasqué !':'Ce joueur était innocent.'}</p>${settings.showword?'<p>Mot secret : '+esc(soloSelectedWord)+'</p>':''}${settings.reveal?players.map(p=>`<p>${esc(p)} : ${cards[p].impostor?'Imposteur':'Joueur'} — ${esc(cards[p].word||'Sans mot')}</p>`).join(''):''}</div>`+(settings.score?'<h2>Classement</h2>'+[...players].sort((a,b)=>scores[b]-scores[a]).map((p,i)=>`<p>${i+1}. ${esc(p)} — ${scores[p]} point(s)</p>`).join(''):'')+btn('Nouvelle manche','newRound()')+btn('Accueil','home()','secondary'))};
+const previousNewRound=window.newRound;window.newRound=()=>mode==='solo'?soloPrepare():previousNewRound();
+const previousRules=window.rules;window.rules=()=>{previousRules();if(mode==='solo'){let label=document.createElement('label');label.innerHTML='Délai pour écrire ton indice<select id="clueDelay"><option value="0">Sans délai</option><option value="10">10 secondes</option><option value="15">15 secondes</option><option value="30">30 secondes</option><option value="60">1 minute</option></select>';document.querySelector('.card').append(label);let vote=document.getElementById('vote');if(vote)vote.parentElement.hidden=true}};
+settings.clueDelay=0;
+
 home();
 </script></body></html>
